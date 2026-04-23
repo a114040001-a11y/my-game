@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>[ 地獄深淵 ] - 生命挑戰</title>
+    <style>
+        body { 
+            background-color: #0d0202; color: #ff4d4d; font-family: 'Courier New', monospace; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            min-height: 100vh; margin: 0; text-shadow: 0 0 5px #ff0000; overflow: hidden;
+            transition: background-color 0.1s; /* 受傷閃爍效果 */
+        }
+        h1 { font-size: 2rem; letter-spacing: 8px; color: #8b0000; margin: 5px 0; }
+        
+        .info-panel { 
+            color: #ffcc00; margin-bottom: 5px; font-size: 1.2rem; display: flex; gap: 30px; 
+            background: rgba(255, 0, 0, 0.1); padding: 5px 20px; border-radius: 20px;
+        }
+
+        #game-board { 
+            background-color: #000; border: 2px solid #4d0000; padding: 10px; 
+            font-size: 16px; line-height: 1; white-space: pre; 
+            box-shadow: 0 0 40px #ff000033; border-radius: 8px; 
+        }
+        
+        #ai-status { 
+            width: 80%; max-width: 600px; min-height: 50px; 
+            border-left: 5px solid #ffcc00; background: rgba(139, 0, 0, 0.1); 
+            padding: 12px; color: #ffcc00; margin-top: 15px; font-size: 1rem;
+        }
+
+        /* 受傷時的螢幕閃爍樣式 */
+        .hurt { background-color: #660000 !important; }
+        .hp-count { color: #ff4d4d; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>[ 地獄深淵 ]</h1>
+    <div class="info-panel">
+        <div id="level-display">第 1 層</div>
+        <div>生命: <span id="hp-display" class="hp-count">❤❤❤</span></div>
+        <div>重啟: R</div>
+    </div>
+    <div id="game-board"></div>
+    <div id="ai-status">AI 守門人：你只有三條命，省著點用，雖然遲早都會死。</div>
+
+    <script>
+        const WIDTH = 30, HEIGHT = 14;
+        let currentLevel = 1;
+        let hp = 3;
+        let playerPos = { x: 1, y: 1 };
+        let isGameOver = false;
+        let currentMap = [];
+
+        function generateRandomMap() {
+            let newMap = [];
+            for (let y = 0; y < HEIGHT; y++) {
+                let row = [];
+                for (let x = 0; x < WIDTH; x++) {
+                    if (x === 0 || x === WIDTH - 1 || y === 0 || y === HEIGHT - 1) row.push("#");
+                    else row.push(Math.random() < 0.22 ? "#" : ".");
+                }
+                newMap.push(row);
+            }
+            newMap[1][1] = "."; newMap[1][2] = "."; newMap[2][1] = ".";
+            playerPos = { x: 1, y: 1 };
+            newMap[HEIGHT - 2][WIDTH - 2] = "T";
+            newMap[HEIGHT - 2][WIDTH - 3] = ".";
+
+            for (let i = 0; i < 10; i++) {
+                let mx = Math.floor(Math.random() * (WIDTH - 2)) + 1;
+                let my = Math.floor(Math.random() * (HEIGHT - 2)) + 1;
+                if (newMap[my][mx] === "." && (mx !== 1 || my !== 1)) newMap[my][mx] = "M";
+            }
+            return newMap;
+        }
+
+        function draw() {
+            let html = "";
+            for (let y = 0; y < currentMap.length; y++) {
+                for (let x = 0; x < currentMap[y].length; x++) {
+                    if (x === playerPos.x && y === playerPos.y) html += "👨‍🚀"; 
+                    else {
+                        let tile = currentMap[y][x];
+                        if (tile === "#") html += "🧱";
+                        else if (tile === "M") html += "👾";
+                        else if (tile === "T") html += "💎";
+                        else html += "⬛";
+                    }
+                }
+                html += "\n";
+            }
+            document.getElementById('game-board').innerText = html;
+            document.getElementById('hp-display').innerText = "❤".repeat(hp);
+            document.getElementById('level-display').innerText = `第 ${currentLevel} 層`;
+        }
+
+        function triggerHurtEffect() {
+            document.body.classList.add('hurt');
+            setTimeout(() => document.body.classList.remove('hurt'), 100);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+            let nx = playerPos.x, ny = playerPos.y;
+
+            if (e.key === "ArrowUp") ny--;
+            else if (e.key === "ArrowDown") ny++;
+            else if (e.key === "ArrowLeft") nx--;
+            else if (e.key === "ArrowRight") nx++;
+
+            if (currentMap[ny] && currentMap[ny][nx] !== "#") {
+                const tile = currentMap[ny][nx];
+
+                if (tile === "M") {
+                    hp--;
+                    triggerHurtEffect();
+                    currentMap[ny][nx] = "."; // 怪物消失
+                    document.getElementById('ai-status').innerText = `AI 守門人：哎呀！被咬了一口。你還剩下 ${hp} 條命。`;
+                    
+                    if (hp <= 0) {
+                        document.getElementById('ai-status').innerText = "AI 守門人：血流乾了吧？這就是挑戰深淵的代價。按 R 重來。";
+                        isGameOver = true;
+                    }
+                } else if (tile === "T") {
+                    currentLevel++;
+                    document.getElementById('ai-status').innerText = "AI 守門人：這層算你運氣好，下一層怪物會更多喔。";
+                    isGameOver = true;
+                    setTimeout(() => {
+                        currentMap = generateRandomMap();
+                        isGameOver = false;
+                        draw();
+                    }, 800);
+                }
+                playerPos.x = nx;
+                playerPos.y = ny;
+            }
+            draw();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'r') location.reload();
+        });
+
+        currentMap = generateRandomMap();
+        draw();
+    </script>
+</body>
+</html>
